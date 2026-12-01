@@ -1,0 +1,26 @@
+# HarmonyOS / DevEco Studio
+/node_modules
+/oh_modules
+/.hvigor
+/.idea
+/.preview
+/build
+**/build
+**/.preview
+**/oh_modules
+entry/build
+*.har
+*.hap
+*.hsp
+local.properties
+*.p12
+*.cer
+*.p7b
+*.jks
+*.keystore
+signingConfigs/
+.DS_Store
+Thumbs.db
+*.swp
+*.log
+.hvigor/cache
