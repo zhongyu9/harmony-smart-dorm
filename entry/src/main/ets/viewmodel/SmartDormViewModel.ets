@@ -78,21 +78,16 @@ export class LogView {
   appliedText: string;
   overriddenText: string;
 
-  constructor(log: ExecutionLog, ruleNames: string[]) {
+  constructor(log: ExecutionLog, nameMap: Map<string, string>) {
     this.id = log.logId;
     this.timeText = log.timeText();
     this.summary = log.summary();
     const names: string[] = [];
     for (let i = 0; i < log.matchedRuleIds.length; i++) {
       const id: string = log.matchedRuleIds[i];
-      let found: boolean = false;
-      for (let j = 0; j < ruleNames.length; j++) {
-        if (ruleNames[j] === id) {
-          found = true;
-          break;
-        }
-      }
-      names.push(id);
+      const name: string | undefined = nameMap.get(id);
+      // 规则可能已被删除，此时回退显示 id
+      names.push(name === undefined ? id : name);
     }
     this.matchedText = names.length === 0 ? '无' : names.join('、');
     this.appliedText = LogView.describeActions(log.applied);
@@ -106,7 +101,7 @@ export class LogView {
     const parts: string[] = [];
     for (let i = 0; i < records.length; i++) {
       const r: ActionRecord = records[i];
-      parts.push(`${r.deviceName}.${PropertyLabel.label(r.property)}=${r.finalValue}` +
+      parts.push(`${r.deviceName} ${PropertyLabel.label(r.property)}=${r.finalValue}` +
         (r.applied ? '' : `（${r.reasonLabel()}）`));
     }
     return parts.join('；');
@@ -311,12 +306,12 @@ export class SmartDormViewModel {
 
   logViews(): LogView[] {
     const list: LogView[] = [];
-    const names: string[] = [];
+    const nameMap: Map<string, string> = new Map<string, string>();
     for (let i = 0; i < this.rules.length; i++) {
-      names.push(this.rules[i].ruleId);
+      nameMap.set(this.rules[i].ruleId, this.rules[i].name);
     }
     for (let i = 0; i < this.logs.length; i++) {
-      list.push(new LogView(this.logs[i], names));
+      list.push(new LogView(this.logs[i], nameMap));
     }
     return list;
   }

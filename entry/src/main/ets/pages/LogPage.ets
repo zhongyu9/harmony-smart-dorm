@@ -44,7 +44,7 @@ struct LogPage {
       if (this.logs.length === 0) {
         Column() {
           Text('暂无执行记录').fontSize(14).fontColor('#999999')
-          Text('回到首页拖动环境后点“执行一次联动”').fontSize(12).fontColor('#BBBBBB')
+          Text('回到首页调整环境或点场景预设，会自动触发一次联动').fontSize(12).fontColor('#BBBBBB')
             .margin({ top: 6 })
         }
         .width('100%')

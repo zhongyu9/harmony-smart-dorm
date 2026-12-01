@@ -18,7 +18,17 @@ struct RulePage {
   }
 
   refresh(): void {
-    this.rules = this.vm.ruleViews();
+    const views: RuleView[] = this.vm.ruleViews();
+    // 动作文案里的内部标识（light_01 等）换成中文设备名，便于演示与评阅
+    for (let i = 0; i < views.length; i++) {
+      let text: string = views[i].actionText;
+      for (let j = 0; j < this.vm.devices.length; j++) {
+        // split/join 才能替换同一设备的多处动作（String.replace 只换第一处）
+        text = text.split(`${this.vm.devices[j].deviceId}.`).join(`${this.vm.devices[j].name} `);
+      }
+      views[i].actionText = text;
+    }
+    this.rules = views;
   }
 
   build() {
@@ -99,7 +109,7 @@ struct RulePage {
             .margin({ bottom: 10 })
             .backgroundColor(Color.White)
             .borderRadius(12)
-          }, (item: RuleView) => `${item.id}_${item.enabled}`)
+          }, (item: RuleView) => `${item.id}_${item.enabled}_${item.priority}_${item.name}_${item.actionText}`)
         }
         .padding({ left: 12, right: 12, bottom: 24 })
       }

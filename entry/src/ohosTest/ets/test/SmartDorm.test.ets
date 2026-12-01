@@ -8,9 +8,7 @@
  */
 
 import { describe, it, expect } from '@ohos/hypium';
-import { abilityDelegatorRegistry } from '@kit.TestKit';
-import { relationalStore } from '@kit.ArkData';
-import { common } from '@kit.AbilityKit';
+import { RuleRepository } from '../../../main/ets/data/RuleRepository';
 import { RuleEngine } from '../../../main/ets/engine/RuleEngine';
 import { ConditionEvaluator } from '../../../main/ets/engine/ConditionEvaluator';
 import { Device, DeviceType, ActionProperty, DeviceCapability } from '../../../main/ets/model/DeviceModel';
@@ -19,7 +17,6 @@ import {
   Rule, RuleCondition, RuleAction, LogicMode, ConditionField, Operator
 } from '../../../main/ets/model/RuleModel';
 import { SampleData, DeviceIds } from '../../../main/ets/model/SampleData';
-import { DbHelper } from '../../../main/ets/data/DbHelper';
 
 function buildEnv(temperature: number, humidity: number, lux: number, presence: boolean): Environment {
   return new Environment(temperature, humidity, lux, presence);
@@ -171,20 +168,36 @@ export default function smartDormTest() {
       expect(result.warnings[0].indexOf('E002') >= 0).assertTrue();
     });
 
-    // T-08 建库幂等：重复 init 返回同一个 RdbStore，且三表可正常查询
-    it('T08_db_init_idempotent', 0, async () => {
-      const context: common.Context = abilityDelegatorRegistry.getAbilityDelegator().getAppContext();
-      const first: relationalStore.RdbStore = await DbHelper.init(context);
-      const second: relationalStore.RdbStore = await DbHelper.init(context);
-      expect(first === second).assertTrue();
-      const rs: relationalStore.ResultSet = await second.querySql('SELECT COUNT(*) AS c FROM device');
-      try {
-        expect(rs.goToFirstRow()).assertTrue();
-        const total: number = rs.getLong(rs.getColumnIndex('c'));
-        expect(total >= 0).assertTrue();
-      } finally {
-        rs.close();
-      }
+    // T-08 数据层编解码：多条件与多动作经 JSON 编解码后能原样还原（持久化还原的关键路径）
+    it('T08_rule_json_roundtrip', 0, () => {
+      const conditions: RuleCondition[] = [
+        new RuleCondition(ConditionField.PRESENCE, Operator.EQ, 0),
+        new RuleCondition(ConditionField.LUX, Operator.GT, 300)
+      ];
+      const condText: string = RuleRepository.encodeConditions(conditions);
+      const decoded: RuleCondition[] = RuleRepository.decodeConditions(condText);
+      expect(decoded.length).assertEqual(2);
+      expect(decoded[0].field).assertEqual(ConditionField.PRESENCE);
+      expect(decoded[0].op).assertEqual(Operator.EQ);
+      expect(decoded[0].value).assertEqual(0);
+      expect(decoded[1].field).assertEqual(ConditionField.LUX);
+      expect(decoded[1].op).assertEqual(Operator.GT);
+      expect(decoded[1].value).assertEqual(300);
+      // 条件列为空时解码为空数组，避免规则被判为不完整
+      expect(RuleRepository.decodeConditions('').length).assertEqual(0);
+
+      const actions: RuleAction[] = [
+        RuleAction.power(DeviceIds.LIGHT, false),
+        RuleAction.power(DeviceIds.AC, false)
+      ];
+      const actText: string = RuleRepository.encodeActions(actions);
+      const decodedActions: RuleAction[] = RuleRepository.decodeActions(actText);
+      expect(decodedActions.length).assertEqual(2);
+      expect(decodedActions[0].deviceId).assertEqual(DeviceIds.LIGHT);
+      expect(decodedActions[0].property).assertEqual(ActionProperty.POWER);
+      expect(decodedActions[0].value).assertEqual(0);
+      expect(decodedActions[1].deviceId).assertEqual(DeviceIds.AC);
+      expect(RuleRepository.decodeActions('').length).assertEqual(0);
     });
 
   });
